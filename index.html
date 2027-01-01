@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Для любимой Кайт</title>
+  <script src="https://telegram.org"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #070709;
+      color: #e6edf3;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .header {
+      width: 100%;
+      text-align: center;
+      padding: 16px 12px 4px;
+      font-size: clamp(18px, 5vw, 24px);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: #ff6b8b;
+      text-shadow: 0 0 18px rgba(255, 77, 109, 0.55);
+      z-index: 2;
+      flex-shrink: 0;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      flex: 1 1 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 0;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .terminal {
+      width: min(94vw, 520px);
+      height: 185px;
+      margin-bottom: 14px;
+      background: #0d1117;
+      border: 1px solid #262c36;
+      border-radius: 12px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.75);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      flex-shrink: 0;
+      z-index: 2;
+    }
+
+    .term-bar {
+      height: 28px;
+      background: #161b22;
+      border-bottom: 1px solid #262c36;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      color: #8b949e;
+      position: relative;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+    .dot.r { background: #ff5f56; }
+    .dot.y { background: #ffbd2e; }
+    .dot.g { background: #27c93f; }
+
+    .term-title {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      font-weight: 600;
+      color: #c9d1d9;
+    }
+
+    .term-body {
+      flex: 1;
+      padding: 8px 12px;
+      font-size: 11px;
+      line-height: 1.48;
+      color: #c9d1d9;
+      overflow-y: auto;
+      white-space: pre;
+    }
+
+    .prompt { color: #7ee787; }
+    .cmd { color: #e6edf3; }
+    .arg { color: #79c0ff; }
+    .val { color: #a5d6ff; }
+  </style>
+</head>
+<body>
+  <div class="header">Для любимой Кайт</div>
+
+  <div class="canvas-wrap">
+    <canvas id="scene"></canvas>
+  </div>
+
+  <div class="terminal">
+    <div class="term-bar">
+      <span class="dot r"></span>
+      <span class="dot y"></span>
+      <span class="dot g"></span>
+      <span class="term-title">rose3d.py</span>
+    </div>
+    <div class="term-body" id="termBody"></div>
+  </div>
+
+  <script>
+    // Полноэкранный режим в Telegram Mini App / WebView
+    if (window.Telegram && window.Telegram.WebApp) {
+      window.Telegram.WebApp.ready();
+      window.Telegram.WebApp.expand();
+    }
+
+    const canvas = document.getElementById("scene");
+    const ctx = canvas.getContext("2d");
+    const termBody = document.getElementById("termBody");
+
+    const WORD = "КАЙТ*";
+    const points = [];
+    const commands = [];
+
+    function addCommand(text, pointStartIndex) {
+      commands.push({ text, pointStartIndex, printed: false });
+    }
+
+    // 1. Стебель
+    {
+      const start = points.length;
+      const steps = 65;
+      const ringSteps = 12;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const y = -0.05 - t * 2.45;
+        const x0 = Math.sin(t * Math.PI * 1.1) * 0.14;
+        const r = 0.068;
+        for (let j = 0; j < ringSteps; j++) {
+          const a = (j / ringSteps) * Math.PI * 2;
+          points.push({
+            x: x0 + Math.cos(a) * r,
+            y: y,
+            z: Math.sin(a) * r,
+            nx: Math.cos(a),
+            ny: 0,
+            nz: Math.sin(a),
+            type: "stem",
+            char: WORD[(i + j) % WORD.length]
+          });
+        }
+      }
+      addCommand(">>> stem(top=0.05, bottom=-2.5, thick=0.07)", start);
+    }
+
+    // 2. Листья
+    function buildLeaf(angleDeg, yBase, length, sign) {
+      const start = points.length;
+      const rad = (angleDeg * Math.PI) / 180;
+      const uSteps = 22;
+      const vSteps = 14;
+      for (let i = 1; i <= uSteps; i++) {
+        const u = i / uSteps;
+        const width = Math.sin(u * Math.PI) * 0.44 * length;
+        for (let j = -vSteps; j <= vSteps; j++) {
+          const v = j / vSteps;
+          const lx = sign * u * length;
+          const ly = yBase + Math.sin(u * Math.PI * 0.85) * 0.28 - Math.abs(v) * 0.08;
+          const lz = v * width;
+
+          const rx = lx * Math.cos(rad) - lz * Math.sin(rad);
+          const rz = lx * Math.sin(rad) + lz * Math.cos(rad);
+          points.push({
+            x: rx,
+            y: ly,
+            z: rz,
+            nx: 0.2 * sign,
+            ny: 0.85,
+            nz: 0.3,
+            type: "leaf",
+            char: WORD[(i * 3 + Math.abs(j)) % WORD.length]
+          });
+        }
+      }
+      addCommand(`>>> leaf(angle=${angleDeg}, y=${yBase}, length=${length})`, start);
+    }
+
+    buildLeaf(10, -1.65, 1.15, -1);
+    buildLeaf(195, -1.2, 1.05, 1);
+
+    // 3. Чашелистики (зелёные лепестки под бутоном)
+    const sepalAngles =;
+    sepalAngles.forEach((ang, idx) => {
+      const start = points.length;
+      const rad = (ang * Math.PI) / 180;
+      for (let i = 0; i <= 14; i++) {
+        const u = i / 14;
+        const spread = 0.2 + u * 0.45;
+        const y = -0.18 + Math.sin(u * Math.PI) * 0.14 - u * 0.12;
+        const w = (1 - u) * 0.22;
+        for (let j = -6; j <= 6; j++) {
+          const v = j / 6;
+          const lx = spread;
+          const lz = v * w;
+          const rx = lx * Math.cos(rad) - lz * Math.sin(rad);
+          const rz = lx * Math.sin(rad) + lz * Math.cos(rad);
+          points.push({
+            x: rx,
+            y: y,
+            z: rz,
+            nx: Math.cos(rad) * 0.6,
+            ny: 0.5,
+            nz: Math.sin(rad) * 0.6,
+            type: "leaf",
+            char: WORD[(i + Math.abs(j) + idx) % WORD.length]
+          });
+        }
+      }
+      addCommand(`>>> petal(R=0.42, h=0.20, angle=${ang}, span=40)`, start);
+    });
+
+    // 4. Лепестки розы (слоями от центра наружу)
+    function buildPetal(R, h, angleDeg, spanDeg, curl, layerIdx) {
+      const start = points.length;
+      const baseRad = (angleDeg * Math.PI) / 180;
+      const spanRad = (spanDeg * Math.PI) / 180;
+      const uSteps = 18;
+      const vSteps = 22;
+
+      for (let i = 0; i <= uSteps; i++) {
+        const u = i / uSteps; // снизу вверх (0 -> 1)
+        const cup = Math.sin(u * Math.PI * 0.85);
+        const topCurl = Math.pow(u, 2.3) * curl * 1.6;
+        const radius = R * (0.38 + 0.72 * cup) + topCurl;
+        const y = -0.12 + u * h * 1.18 - Math.pow(u, 3) * curl * 0.35;
+
+        const currentSpan = spanRad * (0.45 + 0.65 * Math.sin(u * Math.PI * 0.78));
+        for (let j = -vSteps; j <= vSteps; j++) {
+          const v = j / vSteps;
+          const theta = baseRad + v * (currentSpan * 0.5);
+          const edgeDrop = Math.pow(Math.abs(v), 2.2) * 0.14 * h;
+
+          const x = Math.cos(theta) * radius;
+          const z = Math.sin(theta) * radius;
+          const py = y - edgeDrop;
+
+          points.push({
+            x: x,
+            y: py,
+            z: z,
+            nx: Math.cos(theta) * 0.85,
+            ny: 0.35 + u * 0.3,
+            nz: Math.sin(theta) * 0.85,
+            type: "petal",
+            u: u,
+            layer: layerIdx,
+            char: WORD[(i * 2 + Math.abs(j) + layerIdx) % WORD.length]
+          });
+        }
+      }
+      addCommand(`>>> petal(R=${R}, h=${h}, angle=${angleDeg}, span=${spanDeg}, curl=${curl})`, start);
+    }
+
+    // Внутренний бутон
+    [0, 120, 240].forEach((a, i) => buildPetal(0.24, 1.18, a, 220, 0.0, 1));
+    // Второй ряд
+    [60, 180, 300].forEach((a, i) => buildPetal(0.38, 1.2, a, 180, 0.0, 2));
+    // Третий ряд
+    [20, 110, 200, 290].forEach((a, i) => buildPetal(0.56, 1.2, a, 140, 0.03, 3));
+    // Четвёртый ряд
+    [55, 127, 199, 271, 343].forEach((a, i) => buildPetal(0.8, 0.98, a, 112, 0.12, 4));
+    // Внешние раскрытые лепестки
+    [10, 82, 154, 226, 298].forEach((a, i) => buildPetal(1.05, 0.76, a, 105, 0.22, 5));
+
+    // Команда вращения в конце
+    addCommand(">>> rotate(angle=0°)", points.length);
+
+    let revealedCount = 0;
+    let rotY = 0.35;
+    const tiltX = 0.28; // лёгкий наклон вперёд, чтобы видеть бутон сверху
+    let rotateCmdLine = null;
+
+    function formatCommandHTML(text) {
+      return text
+        .replace(/^>>>/, '<span class="prompt">&gt;&gt;&gt;</span>')
+        .replace(/([a-zA-Z_]+)\(/, '<span class="cmd">$1</span>(')
+        .replace(/([a-zA-Z_]+)=/g, '<span class="arg">$1</span>=')
+        .replace(/(-?\d+\.?\d*°?)/g, '<span class="val">$1</span>');
+    }
+
+    function updateTerminal() {
+      for (let c of commands) {
+        if (!c.printed && revealedCount >= c.pointStartIndex) {
+          c.printed = true;
+          const div = document.createElement("div");
+          div.innerHTML = formatCommandHTML(c.text);
+          termBody.appendChild(div);
+          if (c.text.startsWith(">>> rotate")) {
+            rotateCmdLine = div;
+          }
+          termBody.scrollTop = termBody.scrollHeight;
+        }
+      }
+      if (rotateCmdLine) {
+        const deg = Math.round(((rotY * 180) / Math.PI) % 360);
+        rotateCmdLine.innerHTML = formatCommandHTML(`>>> rotate(angle=${(deg + 360) % 360}°)`);
+      }
+    }
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = canvas.parentElement.getBoundingClientRect();
+      canvas.width = rect.width * dpr;
