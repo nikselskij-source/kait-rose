@@ -133,7 +133,6 @@
   </div>
 
   <script>
-    // Полноэкранный режим в Telegram Mini App / WebView
     if (window.Telegram && window.Telegram.WebApp) {
       window.Telegram.WebApp.ready();
       window.Telegram.WebApp.expand();
@@ -253,7 +252,7 @@
       const vSteps = 22;
 
       for (let i = 0; i <= uSteps; i++) {
-        const u = i / uSteps; // снизу вверх (0 -> 1)
+        const u = i / uSteps;
         const cup = Math.sin(u * Math.PI * 0.85);
         const topCurl = Math.pow(u, 2.3) * curl * 1.6;
         const radius = R * (0.38 + 0.72 * cup) + topCurl;
@@ -286,23 +285,17 @@
       addCommand(`>>> petal(R=${R}, h=${h}, angle=${angleDeg}, span=${spanDeg}, curl=${curl})`, start);
     }
 
-    // Внутренний бутон
-    [0, 120, 240].forEach((a, i) => buildPetal(0.24, 1.18, a, 220, 0.0, 1));
-    // Второй ряд
-    [60, 180, 300].forEach((a, i) => buildPetal(0.38, 1.2, a, 180, 0.0, 2));
-    // Третий ряд
-    [20, 110, 200, 290].forEach((a, i) => buildPetal(0.56, 1.2, a, 140, 0.03, 3));
-    // Четвёртый ряд
-    [55, 127, 199, 271, 343].forEach((a, i) => buildPetal(0.8, 0.98, a, 112, 0.12, 4));
-    // Внешние раскрытые лепестки
-    [10, 82, 154, 226, 298].forEach((a, i) => buildPetal(1.05, 0.76, a, 105, 0.22, 5));
+    [0, 120, 240].forEach((a) => buildPetal(0.24, 1.18, a, 220, 0.0, 1));
+    [60, 180, 300].forEach((a) => buildPetal(0.38, 1.2, a, 180, 0.0, 2));
+    [20, 110, 200, 290].forEach((a) => buildPetal(0.56, 1.2, a, 140, 0.03, 3));
+    [55, 127, 199, 271, 343].forEach((a) => buildPetal(0.8, 0.98, a, 112, 0.12, 4));
+    [10, 82, 154, 226, 298].forEach((a) => buildPetal(1.05, 0.76, a, 105, 0.22, 5));
 
-    // Команда вращения в конце
     addCommand(">>> rotate(angle=0°)", points.length);
 
     let revealedCount = 0;
     let rotY = 0.35;
-    const tiltX = 0.28; // лёгкий наклон вперёд, чтобы видеть бутон сверху
+    const tiltX = 0.28;
     let rotateCmdLine = null;
 
     function formatCommandHTML(text) {
@@ -336,3 +329,12 @@
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const rect = canvas.parentElement.getBoundingClientRect();
       canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    window.addEventListener("resize", resize);
+    resize();
+
+    function render() {
+      const w = canvas.parentElement.clientWidth;
